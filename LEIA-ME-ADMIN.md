@@ -7,7 +7,7 @@ Agora ele **publica direto**: a foto vai para o armazenamento da Cloudflare e a
 lista de peças para o banco de chaves. O site lê de lá na hora seguinte.
 
 Quem cadastra não precisa saber o que é GitHub, ZIP ou commit. Abre
-`studiolab3d.com.br/admin/`, entra com o código do e-mail, arrasta a foto,
+`oomm.studio/admin/`, entra com o código do e-mail, arrasta a foto,
 escolhe a categoria e clica em **Publicar no site**.
 
 Para isso funcionar, faltam três configurações de uma vez só. São 15 minutos.
@@ -69,10 +69,10 @@ alcance, os números continuam sendo contados.
 **Este passo não é opcional.** Sem ele o painel recusa publicar — de propósito.
 
 1. **Cloudflare One → Access controls → Applications**
-2. Abra a aplicação `studiolab3d.com.br` → **Edit**
+2. Abra a aplicação `oomm.studio` → **Edit**
 3. Em **Destinations → + Add public hostname**:
    - Subdomain: vazio
-   - Domain: `studiolab3d.com.br`
+   - Domain: `oomm.studio`
    - **Path: `api/admin`**
 4. Salve
 
@@ -87,7 +87,7 @@ responde 401. Falha fechada — na dúvida, ninguém grava.
 
 ## Como sua filha usa
 
-1. Abre `studiolab3d.com.br/admin/`
+1. Abre `oomm.studio/admin/`
 2. Digita o e-mail, recebe o código, entra
 3. Aba **Catálogo**: arrasta as fotos, escolhe categoria e nome de cada uma
 4. Aba **Fotos das páginas**: troca qualquer uma das 23 fotos fixas do site
