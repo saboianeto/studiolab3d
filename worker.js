@@ -23,6 +23,13 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
 
+    // Endereço oficial é sem www: redirecionamento permanente (bom para o Google).
+    if (url.hostname === "www.oomm.studio" && (request.method === "GET" || request.method === "HEAD")
+        && !p.startsWith("/api/")) {
+      url.hostname = "oomm.studio";
+      return Response.redirect(url.toString(), 301);
+    }
+
     try {
       if (p === "/api/catalogo")        return await catalogoPublico(request, env);
       if (p === "/api/evento")          return await registrarEvento(request, env);
