@@ -18,6 +18,29 @@
 const CACHE_FOTO = "public, max-age=31536000, immutable";
 const CACHE_API  = "public, max-age=30";
 
+// O CRM roda no servidor do Render, que confere o login Google em cada pedido.
+// Aqui só repassamos o pedido, para o endereço continuar oomm.studio/crm.
+const CRM_SERVIDOR = "https://oomm-business-mcp.onrender.com";
+
+async function repassarCRM(request, url) {
+  const envio = new Headers();
+  for (const nome of ["Authorization", "Content-Type", "Accept"]) {
+    const valor = request.headers.get(nome);
+    if (valor) envio.set(nome, valor);
+  }
+  const comCorpo = request.method !== "GET" && request.method !== "HEAD";
+  const caminho = url.pathname === "/crm/" ? "/crm" : url.pathname;
+  const r = await fetch(CRM_SERVIDOR + caminho + url.search, {
+    method: request.method,
+    headers: envio,
+    body: comCorpo ? await request.arrayBuffer() : undefined,
+    redirect: "manual",
+  });
+  const volta = new Headers(r.headers);
+  volta.set("Cache-Control", "no-store");
+  return new Response(r.body, { status: r.status, headers: volta });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -31,6 +54,8 @@ export default {
     }
 
     try {
+      if (p === "/crm" || p === "/crm/" || p === "/api/crm" || p.startsWith("/api/crm/"))
+        return await repassarCRM(request, url);
       if (p === "/api/catalogo")        return await catalogoPublico(request, env);
       if (p === "/api/evento")          return await registrarEvento(request, env);
       if (p === "/api/favorito")        return await registrarFavorito(request, env);
