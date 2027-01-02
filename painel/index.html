@@ -4,8 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Admin · OOMM Studio</title>
-<!-- ADMIN v18 · 19/07/2026 — sem tela de login: a proteção é do Cloudflare Access -->
+<title>Cadastro do site · OOMM Studio</title>
+<script>
+  // Fora do CRM não há login: leva para lá.
+  (function(){
+    var dentro = false;
+    try{ dentro = window.parent !== window && typeof window.parent.crmToken === "function"; }catch(e){}
+    if(!dentro){ location.replace("/crm?ver=produtos"); }
+  })();
+</script>
+<!-- Aberto dentro do CRM (oomm.studio/crm). Quem confere o login é o servidor, a cada pedido. -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{--ink:#2A2126;--paper:#F4ECE3;--card:#fff;--line:#E3D6C9;--teal:#A63E60;--teal-d:#9B3A58;
@@ -45,7 +53,7 @@
   .aba{border:none;background:none;padding:13px 18px;border-radius:9px 9px 0 0;color:var(--muted);
     font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
   .aba[aria-selected="true"]{color:var(--teal-d);border-bottom-color:var(--teal);background:#fff}
-  .painel[hidden]{display:none}
+  .painel[hidden],.abas[hidden]{display:none}
 
   /* ---- upload ---- */
   .drop{border:2px dashed var(--line);border-radius:16px;background:#FFFDFB;padding:44px 24px;
@@ -251,17 +259,11 @@
 
 <!-- ============ PAINEL ============ -->
 <div id="telaPainel">
-  <header class="top">
-    <h1>Admin · OOMM Studio</h1>
-    <span class="quem" id="quem"></span><span class="quem" style="margin-left:0;opacity:.7">· v18 · 19/07/2026</span>
-    <a href="editor-catalogo.html" style="color:#EE9CB2;font-size:13.5px;text-decoration:underline">Editor de categorias</a>
-    <button id="sair" style="background:transparent;border-color:#5A424C;color:#fff;padding:7px 13px;font-size:13.5px">Sair</button>
-  </header>
 
   <div class="wrap">
     <div id="avisoModo"></div>
 
-    <div class="abas" role="tablist">
+    <div class="abas" role="tablist" hidden>
       <button class="aba" role="tab" aria-selected="true" data-p="cat">Catálogo</button>
       <button class="aba" role="tab" aria-selected="false" data-p="pag">Fotos das páginas</button>
       <button class="aba" role="tab" aria-selected="false" data-p="txt">Textos do site</button>
@@ -277,6 +279,16 @@
         <input type="file" id="arquivo" accept="image/*" multiple hidden>
       </div>
       <div id="areaLista">
+        <details class="ficha" style="margin:22px 0;max-width:none">
+          <summary style="cursor:pointer"><b>Entrega da loja</b> · <span id="ljEstado" style="color:#5C4A52"></span></summary>
+          <div class="lin-dupla" style="margin-top:16px">
+            <div><label for="ljFrete">Frete para todo o Brasil (R$)</label><input type="text" id="ljFrete" inputmode="decimal" placeholder="25,00"></div>
+            <div><label for="ljGratis">Frete grátis a partir de (R$)</label><input type="text" id="ljGratis" inputmode="decimal" placeholder="Vazio: nunca"></div>
+            <div><label for="ljRetirada">Retirada no estúdio</label><select id="ljRetirada"><option value="0">Não</option><option value="1">Sim, sem frete</option></select></div>
+            <div><label for="ljPrazo">Prazo de produção</label><input type="text" id="ljPrazo" maxlength="80" placeholder="até 7 dias úteis"></div>
+          </div>
+          <button class="pri" id="ljSalvar" type="button" style="margin-top:14px">Salvar entrega</button>
+        </details>
         <div class="barra-lista" id="barraLista"></div>
         <div id="listaPecas"></div>
         <div class="pag-lista" id="pagLista"></div>
@@ -345,34 +357,28 @@
 <script>
 (function(){
   "use strict";
-    const BASE = "../";   // admin fica em /admin/, o site está um nível acima
-  let email = "";
+    const BASE = "../";   // esta página fica em /painel/, o site está um nível acima
 
   const $ = s => document.querySelector(s);
   const msg = (el, texto, tipo) => { el.innerHTML = texto ? '<div class="msg '+tipo+'">'+texto+'</div>' : ""; };
 
   /* ============ IDENTIDADE ============
-     A proteção é feita pelo Cloudflare Access, no servidor, antes desta página
-     existir. Quem chegou até aqui já passou pela autenticação. Não faz sentido
-     esta página pedir login de novo — ela nem teria como verificar nada.
-     Tentamos só descobrir QUEM entrou, para mostrar no topo. Se não der, tudo
-     bem: isso é informação, não é controle de acesso.                        */
-
-  async function quemEntrou(){
-    try{
-      const r = await fetch("/cdn-cgi/access/get-identity", {credentials:"same-origin"});
-      if(!r.ok) return null;
-      if(!(r.headers.get("Content-Type")||"").includes("application/json")) return null;
-      const id = await r.json();
-      return (id && id.email) ? String(id.email).toLowerCase() : null;
-    }catch(e){ return null; }
+     Esta página só funciona dentro do CRM, que faz o login Google. Cada pedido
+     leva o crachá desse login, e o servidor confere antes de ler ou gravar.   */
+  async function pedir(rota, opcoes){
+    const o = opcoes || {};
+    const cracha = await window.parent.crmToken();
+    return fetch(rota, {...o, headers:{...(o.headers||{}), Authorization:"Bearer " + cracha}});
   }
 
+  // Gravar o catálogo troca a lista inteira. Sem ter lido a publicada, gravar apagaria preços e nomes.
+  let catalogoLido = false;
   async function carregarCatalogo(){
     try{
       const r = await fetch("/api/catalogo", {cache:"no-store"});
       if(!r.ok) return;
       const d = await r.json();
+      catalogoLido = true;
       if(d && d.config){ config = d.config; window.__cfg0 = config.grupoZap || ""; }
       if(d && Array.isArray(d.produtos) && d.produtos.length){
         PRODUTOS.length = 0; d.produtos.forEach(p=>PRODUTOS.push(p));
@@ -384,10 +390,9 @@
   }
 
   (async function iniciar(){
-    email = (await quemEntrou()) || "";
     await carregarCatalogo();
     try{
-      const r = await fetch("/api/admin/paginas", {credentials:"same-origin"});
+      const r = await pedir("/api/painel/paginas");
       if(r.ok){
         const d = await r.json();
         window.__pub = {fotos:d.fotos||{}, textos:d.textos||{}, ocultos:d.ocultos||{}, novos:d.novos||{}};
@@ -399,7 +404,6 @@
         Object.entries(window.__pub.seo||{}).forEach(([pag,v])=> seoEdit[pag] = v);
       }
     }catch(e){ window.__pub = {fotos:{},textos:{},ocultos:{},novos:{},seo:{}}; }
-    $("#quem").textContent = email || "sessão autenticada";
     msg($("#avisoModo"),
       "As fotos são processadas aqui no seu navegador — nada é enviado para a internet. "+
       "Ao terminar, clique em <b>Publicar no site</b> — as alterações vão ao ar na hora.",
@@ -410,7 +414,6 @@
     contar();
   })();
 
-  $("#sair").addEventListener("click", ()=>{ location.href = "/cdn-cgi/access/logout"; });
 
   /* ================= ESTADO ================= */
   const novas = [];                // {id, cat, nome, blobFull, blobThumb, url}
@@ -494,7 +497,7 @@
   // pista na tela do que tinha acontecido.
   function montarTudo(){
     const passos = [["Catálogo", montarCatalogo], ["Fotos das páginas", montarSlots],
-                    ["Textos do site", montarTextos], ["Link do grupo", montarConfig],
+                    ["Textos do site", montarTextos], ["Link do grupo", montarConfig], ["Entrega da loja", montarLoja],
                     ["Google & buscas", montarSeo]];
     const falhas = [];
     passos.forEach(([nome, fn])=>{
@@ -513,7 +516,8 @@
 
   function dadosPeca(p){
     const base = {c:p.c, n:p.n||"", s:p.s||"", d:p.d||"", co:p.co||[], qc:p.qc||1,
-                  cb:p.cb||[], mt:p.mt||(p.m?[p.m]:[]), e:(p.e===0?0:1), o:(p.o?1:0)};
+                  cb:p.cb||[], mt:p.mt||(p.m?[p.m]:[]), e:(p.e===0?0:1), o:(p.o?1:0),
+                  v:(p.v?1:0), pr:Number(p.pr)||0};
     return edicoes[p.i] ? {...base, ...edicoes[p.i]} : base;
   }
 
@@ -521,7 +525,8 @@
     const lista = [];
     novas.forEach(n=> lista.push({novo:true, id:n.id, ref:n, url:n.url, dados:{
       c:n.cat, n:n.nome||"", s:n.selo||"", d:n.desc||"", co:n.cores||[], qc:n.qtdCores||1,
-      cb:n.combos||[], mt:n.materiais||[], e:(n.estoque===0?0:1), o:(n.oculto?1:0)}}));
+      cb:n.combos||[], mt:n.materiais||[], e:(n.estoque===0?0:1), o:(n.oculto?1:0),
+      v:(n.vender?1:0), pr:n.preco||0}}));
     PRODUTOS.forEach(p=>{
       if(removidas.has(p.i)) return;
       lista.push({novo:false, id:p.i, ref:p, dados:dadosPeca(p),
@@ -529,6 +534,38 @@
     });
     return lista;
   }
+
+  const moeda = v => Number(v||0).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+
+  // "1.250,90", "49,9" ou "49.90" -> número. Vazio -> null. Texto -> NaN.
+  function lerValor(txt){
+    let t = String(txt||"").replace(/R\$|\s/g, "");
+    if(!t) return null;
+    if(t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+    return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+  }
+
+  /* ================= ENTREGA DA LOJA ================= */
+  function montarLoja(){
+    const lj = config.loja || {}, txt = v => typeof v === "number" && v >= 0 ? v.toFixed(2).replace(".",",") : "";
+    $("#ljFrete").value = txt(lj.frete);
+    $("#ljGratis").value = lj.gratis ? txt(lj.gratis) : "";
+    $("#ljRetirada").value = lj.retirada ? "1" : "0";
+    $("#ljPrazo").value = lj.prazo || "";
+    $("#ljEstado").textContent = typeof lj.frete === "number"
+      ? "Frete de " + moeda(lj.frete) + (lj.gratis ? ", grátis a partir de " + moeda(lj.gratis) : "")
+      : "Falta definir o frete. Sem ele a loja não vende.";
+  }
+  $("#ljSalvar").addEventListener("click", async ()=>{
+    const frete = lerValor($("#ljFrete").value), gratis = lerValor($("#ljGratis").value);
+    if(Number.isNaN(frete) || Number.isNaN(gratis)) return aviso("Escreva só o valor. Exemplo: 25,00", "err");
+    const antes = config.loja, b = $("#ljSalvar");
+    config.loja = {frete, gratis: gratis || 0, retirada: Number($("#ljRetirada").value), prazo: $("#ljPrazo").value.trim()};
+    b.disabled = true;
+    try{ await gravarCatalogo(); montarLoja(); aviso("Entrega da loja salva."); }
+    catch(e){ config.loja = antes; aviso(e.message, "err"); }
+    finally{ b.disabled = false; }
+  });
 
   function montarCatalogo(){
     if(abertaId !== null){ montarFicha(abertaId); return; }
@@ -555,6 +592,7 @@
     if(semNome) barra.appendChild(chip("__sem","Sem nome", semNome));
     const escondidas = todas.filter(x=>x.dados.o).length;
     if(escondidas) barra.appendChild(chip("__oculta","Escondidas", escondidas));
+    barra.appendChild(chip("__venda","À venda", todas.filter(x=>x.dados.v).length));
     barra.querySelector("input").addEventListener("input", e=>{
       busca = e.target.value; pgLista = 1;
       montarCatalogo();
@@ -564,6 +602,7 @@
     let vis = todas;
     if(filtroCat === "__sem") vis = vis.filter(x=>!x.dados.n);
     else if(filtroCat === "__oculta") vis = vis.filter(x=>x.dados.o);
+    else if(filtroCat === "__venda") vis = vis.filter(x=>x.dados.v);
     else if(filtroCat !== "todos") vis = vis.filter(x=>x.dados.c === filtroCat);
     if(busca.trim()){
       const t = busca.trim().toLowerCase();
@@ -592,6 +631,7 @@
           (x.novo ? '<span class="bdg est">nova</span>' : '')+
           (d.e ? '<span class="bdg est">em estoque</span>' : '<span class="bdg sem">sem estoque</span>')+
           (selo && selo.id ? '<span class="bdg sel">'+selo.nome+'</span>' : '')+
+          (d.v ? '<span class="bdg est">à venda · '+moeda(d.pr)+'</span>' : '')+
           (d.o ? '<span class="bdg oculta">escondida</span>' : '')+
           (!d.d ? '<span class="bdg falta">falta descrição</span>' : '')+
         '</div><div class="seta">›</div>';
@@ -633,7 +673,7 @@
     function salvar(campo, valor){
       if(x.novo){
         const mapa = {c:"cat", n:"nome", s:"selo", d:"desc", co:"cores",
-                      qc:"qtdCores", cb:"combos", mt:"materiais", e:"estoque", o:"oculto"};
+                      qc:"qtdCores", cb:"combos", mt:"materiais", e:"estoque", o:"oculto", v:"vender", pr:"preco"};
         x.ref[mapa[campo]] = valor;
       } else {
         edicoes[id] = {...d, ...(edicoes[id]||{}), [campo]: valor};
@@ -665,6 +705,13 @@
               '<select id="fQtd">'+opQtd+'</select></div>'+
           '</div>'+
         '</div>'+
+        '<div class="ficha-secao"><h4>Loja</h4>'+
+          '<div class="lin-dupla"><div><label for="fVender">Vender na loja</label><select id="fVender">'+
+            '<option value="0"'+(!d.v?" selected":"")+'>Não, só mostrar no catálogo</option>'+
+            '<option value="1"'+(d.v?" selected":"")+'>Sim, aparece na loja</option></select></div>'+
+          '<div><label for="fPreco">Preço por unidade (R$)</label>'+
+            '<input type="text" id="fPreco" inputmode="decimal" placeholder="49,90" value="'+(d.pr ? d.pr.toFixed(2).replace(".",",") : "")+'"></div></div>'+
+          '<p id="lojaDica" style="font-size:13px;color:#8A7680;margin:9px 0 0"></p></div>'+
         '<div class="ficha-secao" id="secDesc"><h4>Descrição</h4>'+campoDesc()+'</div>'+
         '<div class="ficha-secao"><h4>Material — pode marcar mais de um</h4>'+
           '<div class="mats-box" id="fMats"></div></div>'+
@@ -677,7 +724,22 @@
       '</div>';
 
     $("#btVoltar").onclick  = ()=>{ abertaId=null; montarCatalogo(); };
+    const dica = ()=>{
+      const lj = config.loja || {};
+      $("#lojaDica").textContent = !d.v ? "O cliente vê a peça no catálogo e pede orçamento no WhatsApp."
+        : d.o ? "Esta peça está escondida do catálogo, então também não aparece na loja."
+        : typeof lj.frete !== "number" ? "Falta definir o frete em Entrega da loja, na lista de produtos. Sem ele a loja não vende."
+        : "O cliente compra direto no site, com pagamento pela Stripe.";
+    };
+    $("#fVender").onchange = e=>{ salvar("v", Number(e.target.value)); dica(); };
+    $("#fPreco").oninput   = e=>salvar("pr", lerValor(e.target.value) || 0);
+    dica();
     $("#btOk").onclick      = async ()=>{
+      const preco = lerValor($("#fPreco").value);
+      if(Number.isNaN(preco) || (d.v && !(preco > 0))){
+        aviso(d.v ? "Para vender, informe o preço. Exemplo: 49,90" : "O preço não é um número válido.", "err");
+        $("#fPreco").focus(); return;
+      }
       const b = $("#btOk"); const txt = b.textContent;
       b.disabled = true;
       try{
@@ -1009,9 +1071,7 @@
     const alvo = $("#numConteudo");
     alvo.innerHTML = '<p style="color:var(--muted)">Carregando…</p>';
     try{
-      const r = await fetch("/api/admin/metricas?dias="+periodo, {credentials:"same-origin"});
-      // Sessão do Access expira sozinha. Quando isso acontece, a resposta deixa de
-      // ser JSON e vira a tela de login — daí o "Failed to fetch" sem explicação.
+      const r = await pedir("/api/painel/metricas?dias="+periodo);
       const tipo = r.headers.get("Content-Type") || "";
       if(r.status === 401 || r.status === 403 || !tipo.includes("application/json"))
         throw new Error("__SESSAO__");
@@ -1027,9 +1087,7 @@
     }catch(e){
       alvo.innerHTML = e.message === "__SESSAO__" || /fetch/i.test(e.message)
         ? '<div class="msg warn"><b>Sua sessão expirou.</b><br>'+
-          'Por segurança o acesso ao painel dura pouco tempo. '+
-          '<a href="" onclick="location.reload();return false;">Recarregue a página</a> '+
-          'e informe o código novamente.</div>'
+          'Entre de novo no CRM para ver os números.</div>'
         : '<div class="msg err">'+e.message+'</div>';
     }finally{ carregandoNum = false; }
   }
@@ -1292,6 +1350,9 @@
     ["cat","pag","txt","seo","num"].forEach(k=> $("#p-"+k).hidden = b.dataset.p !== k);
     if(b.dataset.p === "num") montarNumeros();
   }));
+  // O menu do CRM escolhe a aba.
+  window.mostrarAba = p => { const b = document.querySelector('.aba[data-p="'+p+'"]'); if(b) b.click(); };
+  window.mostrarAba(location.hash.slice(1));
   function abrirZoom(src){ $("#zoomImg").src = src; $("#zoom").classList.add("on"); }
   $("#zoom").addEventListener("click", ()=>$("#zoom").classList.remove("on"));
   document.addEventListener("keydown", e=>{ if(e.key==="Escape") $("#zoom").classList.remove("on"); });
@@ -1314,7 +1375,7 @@
     if(nc) partes.push("<b>"+nc+"</b> card(s) novo(s)");
     if(oc) partes.push("<b>"+oc+"</b> card(s) escondido(s)");
     if(sq) partes.push("<b>"+sq+"</b> página(s) com SEO editado");
-    if(!igual(config, publicado.config)) partes.push("link do grupo");
+    if(!igual(config, publicado.config)) partes.push("link do grupo ou entrega");
     $("#contador").innerHTML = partes.length ? (partes.join(" · ") + " — ainda não publicado") : "Tudo publicado. Nenhuma alteração pendente.";
     $("#btnPublicar").disabled = !partes.length;
   }
@@ -1330,24 +1391,29 @@
   // O catálogo é guardado como uma lista só, então gravar uma peça é gravar a
   // lista inteira. Na prática dá no mesmo: o que está na tela é o que vai.
   async function gravarCatalogo(aviso){
+    if(!catalogoLido) throw new Error("Não consegui ler o catálogo publicado. Recarregue a página antes de salvar.");
     for(const n of novas){
       if(n.enviada) continue;
       if(aviso) aviso("Enviando a foto…");
-      await enviar("/api/admin/foto?nome=" + encodeURIComponent("p"+n.id+".jpg"),
+      await enviar("/api/painel/foto?nome=" + encodeURIComponent("p"+n.id+".jpg"),
                    {method:"POST", body:n.full});
-      await enviar("/api/admin/foto?nome=" + encodeURIComponent("t/p"+n.id+".jpg"),
+      await enviar("/api/painel/foto?nome=" + encodeURIComponent("t/p"+n.id+".jpg"),
                    {method:"POST", body:n.thumb});
       n.enviada = true;
     }
     if(aviso) aviso("Salvando…");
-    await enviar("/api/admin/catalogo", {
+    const lista = montarLista();
+    await enviar("/api/painel/catalogo", {
       method:"PUT", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({categorias: CATEGORIAS, produtos: montarLista(), config: config})
+      body: JSON.stringify({categorias: CATEGORIAS, produtos: lista, config: config})
     });
-    await carregarCatalogo();
+    // Usa o que acabou de ser salvo: a leitura logo em seguida ainda pode trazer a versão antiga.
+    PRODUTOS.length = 0; lista.forEach(p=>PRODUTOS.push(p));
+    publicado.config = JSON.parse(JSON.stringify(config));
     novas.length = 0; removidas.clear();
     Object.keys(edicoes).forEach(k=>delete edicoes[k]);
     registrarPublicacao();
+    contar();
   }
 
   function registrarPublicacao(){
@@ -1392,6 +1458,8 @@
       if(e0.cb && e0.cb.length) item.cb = e0.cb;
       if(e0.e === 0)            item.e = 0;
       if(e0.o)                  item.o = 1;
+      if(e0.pr > 0)             item.pr = e0.pr;
+      if(e0.v)                  item.v = 1;
       if(p.r)  item.r = 1;
       lista.push(item);
     });
@@ -1405,6 +1473,8 @@
       if(n.combos && n.combos.length) item.cb = n.combos;
       if(n.estoque === 0) item.e = 0;
       if(n.oculto) item.o = 1;
+      if(n.preco > 0) item.pr = n.preco;
+      if(n.vender) item.v = 1;
       lista.push(item);
     });
     return lista;
@@ -1412,11 +1482,11 @@
 
   async function enviar(rota, opcoes){
     let r;
-    try{ r = await fetch(rota, {credentials:"same-origin", ...opcoes}); }
+    try{ r = await pedir(rota, opcoes); }
     catch(e){ throw new Error("Sem conexão com o servidor. Verifique a internet e tente de novo."); }
     const tipo = r.headers.get("Content-Type") || "";
     if(r.status === 401 || r.status === 403 || (!tipo.includes("application/json") && !r.ok))
-      throw new Error("Sua sessão expirou. Recarregue a página e informe o código de novo — "+
+      throw new Error("O login do CRM venceu ou não tem acesso. Entre de novo em outra aba do CRM — "+
                       "suas alterações continuam aqui na tela.");
     const d = tipo.includes("application/json") ? await r.json().catch(()=>null) : null;
     if(!r.ok) throw new Error((d && d.erro) || ("Falhou com código " + r.status + "."));
@@ -1439,7 +1509,7 @@
         btn.textContent = "Enviando foto de página " + (++k) + " de " + chaves.length + "…";
         const ext = trocas[chave].video ? ".mp4" : ".jpg";
         const nome = "site/" + chave.replace("|","-").replace(".html","") + "-" + Date.now() + ext;
-        await enviar("/api/admin/foto?nome=" + encodeURIComponent(nome), {method:"POST", body:trocas[chave].blob});
+        await enviar("/api/painel/foto?nome=" + encodeURIComponent(nome), {method:"POST", body:trocas[chave].blob});
         pub.fotos[chave] = "/fotos/" + nome;
       }
 
@@ -1450,7 +1520,7 @@
           if(!c.titulo || !c.blob) continue;   // card incompleto é ignorado
           btn.textContent = "Enviando card novo…";
           const nome = "cards/" + pag.replace(".html","") + "-" + Date.now() + "-" + Math.random().toString(36).slice(2,7) + (c.video ? ".mp4" : ".jpg");
-          await enviar("/api/admin/foto?nome=" + encodeURIComponent(nome), {method:"POST", body:c.blob});
+          await enviar("/api/painel/foto?nome=" + encodeURIComponent(nome), {method:"POST", body:c.blob});
           (novosProntos[pag] = novosProntos[pag] || []).push({
             img:"/fotos/"+nome, titulo:c.titulo, desc:c.desc||"", chips:c.chips||[]
           });
@@ -1480,7 +1550,7 @@
 
       // 6) gravar
       btn.textContent = "Salvando páginas…";
-      await enviar("/api/admin/paginas", {
+      await enviar("/api/painel/paginas", {
         method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify(pub)
       });
       window.__pub = pub;

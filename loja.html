@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VM5P75HZSE"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-VM5P75HZSE');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loja · OOMM Studio · peças em impressão 3D</title>
+<meta name="description" content="Compre online peças em impressão 3D feitas pela OOMM Studio. Escolha a cor, personalize e receba em todo o Brasil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#33222A">
+<link rel="canonical" href="https://oomm.studio/loja.html">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OOMM Studio">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Loja · OOMM Studio">
+<meta property="og:description" content="Peças em impressão 3D para comprar online, com envio para todo o Brasil.">
+<meta property="og:url" content="https://oomm.studio/loja.html">
+<meta property="og:image" content="https://oomm.studio/img/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a href="index.html" class="brand">OOMM<span class="dot">.</span>STUDIO <small>studio 3d</small></a>
+    <button class="menu-toggle" aria-label="Abrir menu" id="mt"><span></span></button>
+    <nav class="links" id="links">
+      <a href="index.html">Início</a>
+      <a href="catalogo.html">Catálogo</a>
+      <a href="loja.html" class="active">Loja</a>
+      <a href="corporativo.html">Brindes</a>
+      <a href="educacional.html">Eventos</a>
+      <a href="casa.html">Religiosos</a>
+      <a href="festas.html">Festas</a>
+      <a href="sobre.html">Sobre</a>
+      <a href="conecte.html">Conecte-se</a>
+      <a href="https://wa.me/5511992048512" class="btn btn-primary" target="_blank" rel="noopener">Orçamento</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <div class="wrap lj">
+    <div id="ljRetorno" role="status"></div>
+    <div class="section-head"><h1>Loja</h1><p>Escolha a cor, personalize e pague aqui mesmo. Enviamos para todo o Brasil.</p></div>
+    <div class="lj-cols">
+      <section aria-label="Produtos"><div class="cat-grid" id="ljGrade"><p class="lj-vazio">Carregando a loja…</p></div></section>
+      <aside class="pd-caixa lj-carrinho" id="carrinho" aria-label="Carrinho" hidden></aside>
+    </div>
+  </div>
+</main>
+
+<footer class="ft">
+  <div class="wrap">
+    <div class="ft-top">
+      <div>
+        <div class="brand">OOMM<span style="color:var(--teal)">.</span>STUDIO <small class="mono">studio 3d</small></div>
+        <p class="desc">Brindes corporativos e peças personalizadas em impressão 3D, sob medida para empresas, escolas, casa e festas. Enviamos para todo o Brasil.</p>
+      </div>
+      <div>
+        <h5>Linhas</h5>
+        <a href="sobre.html">Sobre a OOMM</a>
+        <a href="catalogo.html">Catálogo completo</a>
+        <a href="corporativo.html">Brindes sob encomenda</a>
+        <a href="educacional.html">Kits para eventos</a>
+        <a href="casa.html">Artigos religiosos</a>
+        <a href="festas.html">Festas &amp; celebrações</a>
+      </div>
+      <div>
+        <h5>Contato &amp; redes</h5>
+        <a href="https://wa.me/5511992048512" target="_blank" rel="noopener">WhatsApp · (11) 99204-8512</a>
+        <a href="mailto:comercial@studiolab3d.com.br">comercial@studiolab3d.com.br</a>
+        <a href="https://instagram.com/outofmymind_3d" target="_blank" rel="noopener">Instagram · @outofmymind_3d</a>
+      </div>
+    </div>
+    <div class="ft-legal">
+      <a href="termos.html">Termos de uso</a>
+      <a href="privacidade.html">Política de privacidade</a>
+      <a href="sobre.html">Sobre a OOMM</a>
+    </div>
+    <div class="ft-bot"><span>© 2026 OOMM Studio · oomm.studio</span><span>Do conceito ao detalhe.</span></div>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+<script src="loja.js"></script>
+<script src="contexto.js" defer></script>
+<script src="metricas.js" defer></script>
+<script>
+(function(){
+  "use strict";
+  const $ = s => document.querySelector(s), esc = Loja.esc, moeda = Loja.moeda;
+  const ZAP = "https://wa.me/5511992048512?text=" + encodeURIComponent("Olá! Preciso de ajuda com uma compra na loja do site.");
+  let pecas = new Map(), loja = {}, aberta = false, entrega = "envio", enviando = false, erro = "";
+
+  async function carregar(){
+    const r = await fetch("/api/catalogo", {cache:"no-store"});
+    if(!r.ok) throw new Error();
+    const d = await r.json() || {};
+    loja = d.config && d.config.loja || {};
+    aberta = Loja.aberta(d.config);
+    pecas = new Map();
+    if(aberta) (d.produtos || []).filter(Loja.aVenda).forEach(p=>{ if(!pecas.has(p.i)) pecas.set(p.i, p); });
+    // o que saiu da loja ou mudou de cor sai do carrinho
+    const antes = Loja.itens(), ficam = antes.filter(x=>pecas.has(x.peca) && Loja.cores(pecas.get(x.peca)).includes(x.cor));
+    if(ficam.length !== antes.length){ Loja.gravar(ficam); erro = "Um item do seu carrinho não está mais disponível e foi retirado."; }
+  }
+
+  function grade(){
+    $("#ljGrade").innerHTML = pecas.size ? [...pecas.values()].map(p=>
+      '<a class="cat-card" href="/peca/peca-'+p.i+'"><div class="sh"><img src="'+Loja.foto(p)+'" loading="lazy" alt=""></div>'+
+      '<div class="meta"><div><div class="nm">'+esc(Loja.nome(p))+'</div><div class="lj-preco">'+moeda(p.pr)+'</div></div></div></a>').join("")
+      : '<p class="lj-vazio">Nenhuma peça à venda no momento. Veja o <a href="catalogo.html">catálogo</a> e peça um orçamento no WhatsApp.</p>';
+  }
+
+  function carrinho(){
+    const cx = $("#carrinho"), itens = Loja.itens();
+    cx.hidden = !itens.length && !erro;
+    document.querySelector(".lj-cols").classList.toggle("com", !cx.hidden);
+    if(cx.hidden) return;
+    if(!loja.retirada) entrega = "envio";
+    const sub = itens.reduce((t,x)=>t + Math.round(pecas.get(x.peca).pr*100)*x.qtd, 0)/100;
+    const frete = entrega === "retirada" || (loja.gratis && sub >= loja.gratis) ? 0 : loja.frete;
+    cx.innerHTML = '<h2>Seu carrinho</h2>'+
+      itens.map((x,k)=>{ const p = pecas.get(x.peca), nome = esc(Loja.nome(p));
+        return '<div class="lj-item"><img src="'+Loja.foto(p)+'" alt=""><div><b>'+nome+'</b>'+
+          '<span>'+esc(Loja.nomeCor(x.cor))+(x.obs ? ' · '+esc(x.obs) : '')+'</span>'+
+          '<div class="lj-lin"><input type="number" min="1" max="50" value="'+x.qtd+'" data-k="'+k+'" aria-label="Quantidade de '+nome+'">'+
+          '<span>'+moeda(p.pr*x.qtd)+'</span><button class="btn-texto" type="button" data-tira="'+k+'" aria-label="Tirar '+nome+'">Tirar</button></div></div></div>'; }).join("")+
+      (itens.length ? (loja.retirada ? '<fieldset class="lj-entrega"><legend>Como quer receber</legend>'+
+          [["envio","Envio pelos Correios"],["retirada","Retirar no estúdio, em São Paulo"]].map(([v,t])=>
+            '<label><input type="radio" name="entrega" value="'+v+'"'+(v===entrega?" checked":"")+'> '+t+'</label>').join("")+'</fieldset>' : '')+
+        '<dl class="lj-total"><dt>Peças</dt><dd>'+moeda(sub)+'</dd><dt>Frete</dt><dd>'+(frete ? moeda(frete) : "Grátis")+'</dd>'+
+        '<dt><b>Total</b></dt><dd><b>'+moeda(sub+frete)+'</b></dd></dl>'+
+        (loja.gratis && frete ? '<p class="pd-mini">Frete grátis a partir de '+moeda(loja.gratis)+'.</p>' : '')+
+        (loja.prazo ? '<p class="pd-mini">Produção: '+esc(loja.prazo)+', mais o transporte.</p>' : '')+
+        '<button class="btn btn-primary btn-lg" id="ljPagar" type="button"'+(enviando?" disabled":"")+'>'+(enviando?"Abrindo o pagamento…":"Ir para o pagamento")+'</button>'+
+        '<p class="pd-mini">Você paga na página segura da Stripe. Ao continuar, você aceita os <a href="termos.html">termos</a>.</p>' : '')+
+      '<p class="lj-erro" role="alert">'+esc(erro)+'</p>';
+  }
+
+  $("#carrinho").addEventListener("change", e=>{
+    const t = e.target;
+    if(t.name === "entrega"){ entrega = t.value; }
+    else if(t.dataset.k){ const l = Loja.itens(); l[t.dataset.k].qtd = Loja.limitar(t.value); Loja.gravar(l); }
+    erro = ""; carrinho();
+  });
+  $("#carrinho").addEventListener("click", async e=>{
+    const b = e.target.closest("button"); if(!b || enviando) return;
+    if(b.dataset.tira){ const l = Loja.itens(); l.splice(Number(b.dataset.tira),1); Loja.gravar(l); erro = ""; return carrinho(); }
+    if(b.id !== "ljPagar") return;
+    enviando = true; erro = ""; carrinho();
+    try{
+      const r = await fetch("/api/loja/checkout", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({itens: Loja.itens(), entrega})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok || !/^https:\/\//.test(d.url||"")) throw new Error(d.error || "Não consegui abrir o pagamento. Tente de novo.");
+      location.href = d.url; return;
+    }catch(x){ erro = x instanceof TypeError ? "Sem conexão. Tente de novo." : x.message; }
+    enviando = false; carrinho();
+  });
+  // voltou da Stripe pelo botão do navegador: a página pode vir congelada
+  addEventListener("pageshow", e=>{ if(e.persisted){ enviando = false; carrinho(); } });
+
+  async function retorno(){
+    const sessao = new URLSearchParams(location.search).get("pedido"); if(!sessao) return;
+    const cx = $("#ljRetorno"), mostra = (t, p) => { cx.className = "lj-aviso"; cx.innerHTML = '<h2>'+t+'</h2><p>'+p+' <a href="'+ZAP+'" target="_blank" rel="noopener">Falar no WhatsApp</a></p>'; };
+    try{
+      const r = await fetch("/api/loja/pedido?sessao="+encodeURIComponent(sessao), {cache:"no-store"}), d = await r.json();
+      if(!r.ok) throw new Error();
+      if(d.situacao === "pago"){ Loja.limpar(); mostra("Pedido "+Number(d.pedido)+" confirmado", "Recebemos o pagamento e vamos começar a produção. Guarde o número do pedido."); }
+      else if(d.situacao === "aguardando"){ Loja.limpar(); mostra("Pedido "+Number(d.pedido)+" registrado", "Assim que o pagamento for confirmado, começamos a produção."); }
+      else mostra("O pagamento não foi concluído", "Seu carrinho continua aqui.");
+      history.replaceState(null, "", "/loja.html");
+    }catch(e){ mostra("Não consegui conferir o pedido agora", "Se o pagamento foi feito, ele está registrado. Atualize a página em instantes."); }
+  }
+
+  (async function(){
+    await retorno();
+    try{ await carregar(); grade(); carrinho(); }
+    catch(e){ $("#ljGrade").innerHTML = '<p class="lj-vazio">Não consegui carregar a loja. Atualize a página.</p>'; }
+  })();
+})();
+</script>
+</body>
+</html>

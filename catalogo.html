@@ -43,6 +43,7 @@
     <nav class="links" id="links">
       <a href="index.html">Início</a>
       <a href="catalogo.html" class="active">Catálogo</a>
+      <a href="loja.html">Loja</a>
       <a href="corporativo.html">Brindes</a>
       <a href="educacional.html">Eventos</a>
       <a href="casa.html">Religiosos</a>
@@ -207,6 +208,7 @@
 <script src="script.js"></script>
 <script src="produtos.js"></script>
 <script src="favoritos.js"></script>
+<script src="loja.js"></script>
 <script>
 (function(){
   const WA = "https://wa.me/5511992048512?text=";
@@ -231,6 +233,7 @@
 
   // r = 1 -> foto enviada pelo painel (fica no R2). Sem r -> foto do repositório.
   const pad2 = n => String(n).padStart(2,"0");
+  let lojaAberta = false;
   const monta = p => ({
     id: p.i,
     cod: "OOMM-" + String(p.i).padStart(3,"0"),
@@ -238,6 +241,7 @@
     cat: p.c,
     selo: p.s || "",
     desc: (p.d || "").trim(),
+    preco: lojaAberta && Loja.aVenda(p) ? Loja.moeda(p.pr) : "",
     thumb: p.r ? "/fotos/t/p"+p.i+".jpg" : "/img/catalogo/t/p"+pad2(p.i)+".jpg",
     full:  p.r ? "/fotos/p"+p.i+".jpg"   : "/img/catalogo/p"+pad2(p.i)+".jpg"
   });
@@ -264,6 +268,7 @@
       if(Array.isArray(d.categorias) && d.categorias.length){
         CATEGORIAS.length = 0; d.categorias.forEach(c=>CATEGORIAS.push(c));
       }
+      lojaAberta = Loja.aberta(d.config);
       itens = d.produtos.filter(visivel).map(monta);
       montarFiltros(); render();
     }catch(e){ /* silêncio: a versão local já está na tela */ }
@@ -381,6 +386,7 @@
         '</div>'+
         '<div class="meta"><div><div class="nm">'+it.nome+'</div>'+
           (it.desc ? '<div class="rsm">'+it.desc.split("\n")[0].slice(0,70)+'</div>' : '')+
+          (it.preco ? '<div class="lj-preco">'+it.preco+'</div>' : '')+
           '<div class="cod">'+it.cod+'</div></div>'+
         '<span class="tagc">'+(nomeCat[it.cat]||"peça")+'</span></div>';
       const cor = el.querySelector(".fav-btn");
@@ -456,6 +462,7 @@
       ? it.desc.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")
       : TEXTO_PADRAO;
     document.getElementById("lbSaiba").href = caminhoPeca(it);
+    document.getElementById("lbSaiba").textContent = it.preco ? "Comprar por " + it.preco : "Ver detalhes";
     document.getElementById("lbWa").href = linkWa(it);
     const bl = document.getElementById("lbLink");
     bl.textContent = "Copiar link desta peça";

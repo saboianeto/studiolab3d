@@ -4,9 +4,10 @@
  * Serve o site estático e expõe a API da área administrativa.
  *
  *   GET  /api/catalogo          → lista de peças (pública; o catálogo lê daqui)
- *   PUT  /api/admin/catalogo    → grava a lista        (protegido pelo Access)
- *   POST /api/admin/foto?nome=  → grava uma foto no R2 (protegido pelo Access)
- *   PUT  /api/admin/slots       → trocas de foto das páginas (protegido)
+ *   PUT  /api/painel/catalogo   → grava a lista        (só com login do CRM)
+ *   POST /api/painel/foto?nome= → grava uma foto no R2 (só com login do CRM)
+ *   PUT  /api/painel/paginas    → fotos e textos das páginas (só com login do CRM)
+ *   *    /api/loja/...          → checkout e situação do pedido (repassa ao CRM)
  *   GET  /fotos/...             → serve as fotos guardadas no R2
  *
  * Bindings necessários (painel da Cloudflare):
@@ -41,6 +42,29 @@ async function repassarCRM(request, url) {
   return new Response(r.body, { status: r.status, headers: volta });
 }
 
+async function quemEstaNoCRM(request) {
+  const cracha = request.headers.get("Authorization") || "";
+  if (!cracha.startsWith("Bearer ")) return null;
+  const r = await fetch(CRM_SERVIDOR + "/api/crm/eu", { headers: { Authorization: cracha }, redirect: "manual" });
+  if (r.status !== 200) return null;
+  const d = await r.json().catch(() => null);
+  return d && typeof d.email === "string" && d.email ? d.email.toLowerCase() : null;
+}
+
+// Peça à venda precisa de preço; frete é número ou nada.
+function problemaNaLoja(corpo) {
+  const valor = (v, max) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+  for (const p of corpo.produtos) {
+    if (!p || !Number.isInteger(p.i)) return "Há uma peça sem número na lista.";
+    if (p.pr !== undefined && !valor(p.pr, 50000)) return "Preço inválido na peça OOMM-" + String(p.i).padStart(3, "0") + ".";
+    if (p.v && !(p.pr > 0)) return "Informe o preço da peça OOMM-" + String(p.i).padStart(3, "0") + " para vender.";
+  }
+  const loja = corpo.config && corpo.config.loja;
+  if (loja && ((loja.frete !== null && !valor(loja.frete, 1000)) || !valor(loja.gratis || 0, 50000)))
+    return "Confira o valor do frete.";
+  return "";
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -54,8 +78,12 @@ export default {
     }
 
     try {
-      if (p === "/crm" || p === "/crm/" || p === "/api/crm" || p.startsWith("/api/crm/"))
+      if (p === "/crm" || p === "/crm/" || p === "/api/crm" || p.startsWith("/api/crm/") ||
+          p === "/api/loja/checkout" || p === "/api/loja/pedido")
         return await repassarCRM(request, url);
+      // A área administrativa mudou para dentro do CRM.
+      if (p === "/admin" || p.startsWith("/admin/"))
+        return new Response(null, { status: 302, headers: { Location: "/crm?ver=produtos", "Cache-Control": "no-store" } });
       if (p === "/api/catalogo")        return await catalogoPublico(request, env);
       if (p === "/api/evento")          return await registrarEvento(request, env);
       if (p === "/api/favorito")        return await registrarFavorito(request, env);
@@ -63,7 +91,7 @@ export default {
       if (p === "/api/notas")           return await notas(request, env);
       if (p === "/api/destaques")       return await destaques(request, env);
       if (p === "/sitemap.xml")         return await sitemap(request, env);
-      if (p.startsWith("/api/admin/"))  return await rotaAdmin(request, env, url);
+      if (p.startsWith("/api/painel/"))  return await rotaAdmin(request, env, url);
       if (p.startsWith("/fotos/"))      return await servirFoto(request, env, url, ctx);
       // O molde não deve ser acessado direto — sem peça, não há o que mostrar.
       if (p === "/produto.html" && !url.searchParams.get("p"))
@@ -272,24 +300,19 @@ async function catalogoPublico(request, env) {
 /* ------------------------------------------------------------------ admin */
 
 async function rotaAdmin(request, env, url) {
-  // O Cloudflare Access injeta este cabeçalho depois de autenticar. Se ele não
-  // existe, a requisição não passou pelo Access — recusamos. Falha fechada:
-  // na dúvida, ninguém entra.
-  const jwt = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!jwt) {
-    return json({
-      erro: "Esta rota não está protegida pelo Cloudflare Access. " +
-            "Adicione o caminho 'api/admin' como destino da aplicação em " +
-            "Access controls → Applications antes de usar o painel."
-    }, 401);
-  }
+  // Quem decide é o CRM: ele confere o login Google e a lista de e-mails. Falha
+  // fechada: sem resposta boa do CRM, ninguém lê nem grava.
+  const email = await quemEstaNoCRM(request);
+  if (!email) return json({ erro: "Entre no CRM com um e-mail autorizado." }, 401);
 
   const p = url.pathname;
 
-  if (p === "/api/admin/catalogo" && request.method === "PUT") {
+  if (p === "/api/painel/catalogo" && request.method === "PUT") {
     const corpo = await request.json();
     if (!corpo || !Array.isArray(corpo.produtos))
       return json({ erro: "Formato inválido." }, 400);
+    const problema = problemaNaLoja(corpo);
+    if (problema) return json({ erro: problema }, 400);
     await env.DADOS.put("catalogo", JSON.stringify({
       categorias: corpo.categorias || [],
       produtos: corpo.produtos,
@@ -298,11 +321,11 @@ async function rotaAdmin(request, env, url) {
     return json({ ok: true, pecas: corpo.produtos.length });
   }
 
-  if (p === "/api/admin/paginas" && request.method === "GET") {
+  if (p === "/api/painel/paginas" && request.method === "GET") {
     return json(await lerJSON(env, "paginas", { fotos:{}, textos:{}, ocultos:{}, novos:{}, seo:{} }));
   }
 
-  if (p === "/api/admin/paginas" && request.method === "PUT") {
+  if (p === "/api/painel/paginas" && request.method === "PUT") {
     const corpo = await request.json();
     if (!corpo || typeof corpo !== "object") return json({ erro: "Formato inválido." }, 400);
     await env.DADOS.put("paginas", JSON.stringify({
@@ -315,7 +338,7 @@ async function rotaAdmin(request, env, url) {
     return json({ ok: true });
   }
 
-  if (p === "/api/admin/foto" && request.method === "POST") {
+  if (p === "/api/painel/foto" && request.method === "POST") {
     const nome = url.searchParams.get("nome");
     if (!nome || !/^[\w./-]{1,80}$/.test(nome) || nome.includes(".."))
       return json({ erro: "Nome de arquivo inválido." }, 400);
@@ -334,12 +357,12 @@ async function rotaAdmin(request, env, url) {
     return json({ ok: true, url: "/fotos/" + nome });
   }
 
-  if (p === "/api/admin/metricas" && request.method === "GET") {
-    ctxRegistrarAcesso(request, env);
+  if (p === "/api/painel/metricas" && request.method === "GET") {
+    ctxRegistrarAcesso(email, env);
     return json(await metricas(env, Number(url.searchParams.get("dias") || 30)));
   }
 
-  if (p === "/api/admin/foto" && request.method === "DELETE") {
+  if (p === "/api/painel/foto" && request.method === "DELETE") {
     const nome = url.searchParams.get("nome");
     if (nome) await env.FOTOS.delete(nome);
     return json({ ok: true });
@@ -405,10 +428,8 @@ async function registrarEvento(request, env) {
 
 // Quem entrou no painel e por quanto tempo. Uma linha por sessão, atualizada
 // enquanto a pessoa continua usando — assim dá para somar tempo sem rastrear nada.
-async function ctxRegistrarAcesso(request, env) {
+async function ctxRegistrarAcesso(email, env) {
   if (!env.METRICAS) return;
-  const email = (request.headers.get("Cf-Access-Authenticated-User-Email") || "").toLowerCase();
-  if (!email) return;
   try {
     await prepararTabela(env);
     const agora = Date.now();
@@ -630,7 +651,7 @@ function apelido(txt) {
 async function sitemap(request, env) {
   const base = new URL(request.url).origin;
   const hoje = new Date().toISOString().slice(0, 10);
-  const paginas = ["", "catalogo.html", "corporativo.html", "educacional.html",
+  const paginas = ["", "catalogo.html", "loja.html", "corporativo.html", "educacional.html",
                    "casa.html", "festas.html", "conecte.html", "sobre.html",
                    "termos.html", "privacidade.html"];   // produto.html não entra:
                    // ele só existe como molde das páginas /peca/...
