@@ -7,7 +7,7 @@ Agora ele **publica direto**: a foto vai para o armazenamento da Cloudflare e a
 lista de peças para o banco de chaves. O site lê de lá na hora seguinte.
 
 Quem cadastra não precisa saber o que é GitHub, ZIP ou commit. Abre
-`oomm.studio/admin/`, entra com o código do e-mail, arrasta a foto,
+`oomm.studio/crm`, entra com o Google, abre **Produtos do site**, arrasta a foto,
 escolhe a categoria e clica em **Publicar no site**.
 
 Para isso funcionar, faltam três configurações de uma vez só. São 15 minutos.
@@ -45,8 +45,8 @@ O arquivo é mais confiável: sobrevive a redeploys.
 
 ## 3b. Criar o banco dos números (D1)
 
-O painel tem uma aba **Números** com visitas, cliques no WhatsApp e nas lojas.
-Sem este passo ela avisa que falta o banco — o resto do site funciona igual.
+O menu **Visitas do site** mostra visitas, cliques no WhatsApp e nas lojas.
+Sem este passo ele avisa que falta o banco — o resto do site funciona igual.
 
 1. **Storage & databases → D1 SQLite Database** → **Create**
 2. Nome: **`oomm-metricas`**
@@ -64,33 +64,32 @@ A tabela é criada sozinha no primeiro acesso. Não precisa rodar SQL.
 visita é uma gravação. O D1 permite cem mil por dia. Se o site estourar em
 alcance, os números continuam sendo contados.
 
-## 4. Proteger a API no Access
+## 4. Quem pode entrar
 
-**Este passo não é opcional.** Sem ele o painel recusa publicar — de propósito.
+O cadastro fica dentro do CRM (`oomm.studio/crm`, menu **Loja e site**). Entra
+quem faz login com uma conta Google que está em `CRM_EMAILS`, no Render. Quem
+entra vê o CRM inteiro, inclusive conversas e pedidos.
 
-1. **Cloudflare One → Access controls → Applications**
-2. Abra a aplicação `oomm.studio` → **Edit**
-3. Em **Destinations → + Add public hostname**:
-   - Subdomain: vazio
-   - Domain: `oomm.studio`
-   - **Path: `api/admin`**
-4. Salve
+A cada leitura ou gravação, o Worker pergunta ao CRM de quem é o login. Sem
+resposta boa, ele recusa com 401. O Cloudflare Access não é mais usado.
 
-Agora a aplicação tem dois destinos: `admin` (o painel) e `api/admin`
-(as rotas que gravam). A mesma regra de e-mail vale para os dois.
+## 5. Loja
 
-**Por que o Worker recusa sem isso:** ele exige o cabeçalho que o Access injeta
-ao autenticar. Sem o cabeçalho, a requisição não passou pelo Access, e ele
-responde 401. Falha fechada — na dúvida, ninguém grava.
+1. **Produtos do site → Entrega da loja**: defina o frete. Sem frete a loja não vende.
+2. Abra a peça, marque **Vender na loja: Sim**, informe o preço e salve.
+3. Os pedidos pagos aparecem em **Pedidos da loja**.
+
+O pagamento usa a mesma conta Stripe do studiolab3d.com.br (`STRIPE_SECRET_KEY`
+no Render). Reembolso é feito no painel da Stripe; o pedido muda sozinho.
 
 ---
 
 ## Como sua filha usa
 
-1. Abre `oomm.studio/admin/`
-2. Digita o e-mail, recebe o código, entra
-3. Aba **Catálogo**: arrasta as fotos, escolhe categoria e nome de cada uma
-4. Aba **Fotos das páginas**: troca qualquer uma das 23 fotos fixas do site
+1. Abre `oomm.studio/crm`
+2. Entra com a conta Google
+3. Menu **Produtos do site**: arrasta as fotos, escolhe categoria e nome de cada uma
+4. Menu **Fotos das páginas**: troca qualquer uma das 23 fotos fixas do site
 5. **Publicar no site**
 
 O botão mostra o progresso foto a foto. No fim aparece a confirmação verde.
@@ -117,9 +116,6 @@ Abrir em aba anônima ou dar Ctrl+F5 resolve. Isso não significa que falhou.
 
 ## Segurança
 
-Quem entra no e-mail entra no painel — o código chega lá. **Verificação em duas
-etapas no Yahoo e na conta Cloudflare** é o que sustenta tudo isso. Vale mais
-que qualquer configuração deste arquivo.
-
-Se um dia sua filha deixar de cuidar do catálogo, tire o e-mail dela da regra
-em Access controls → Applications → Policies. O acesso morre na hora.
+O acesso depende da conta Google de cada pessoa: **verificação em duas etapas**
+nela é o que sustenta tudo isso. Para tirar alguém, remova o e-mail de
+`CRM_EMAILS` no Render.

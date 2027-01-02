@@ -1,0 +1,5 @@
+/painel/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache

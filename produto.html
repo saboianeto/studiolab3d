@@ -39,6 +39,7 @@
     <nav class="links" id="links">
       <a href="index.html">Início</a>
       <a href="catalogo.html" class="active">Catálogo</a>
+      <a href="loja.html">Loja</a>
       <a href="corporativo.html">Brindes</a>
       <a href="educacional.html">Eventos</a>
       <a href="casa.html">Religiosos</a>
@@ -92,7 +93,8 @@
 
       <aside class="pd-acao">
         <div class="pd-caixa">
-          <p class="pd-prazo"><strong>Sob encomenda</strong><br>Prazo e valor combinados na conversa.</p>
+          <form id="comprar" class="lj-comprar" hidden></form>
+          <p class="pd-prazo" id="pPrazo"><strong>Sob encomenda</strong><br>Prazo e valor combinados na conversa.</p>
           <a id="btnZap" class="btn btn-primary btn-lg" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a>
           <button id="btnFav" class="btn btn-ghost btn-lg" type="button">♡ &nbsp;Salvar nos favoritos</button>
           <button id="btnLink" class="btn-texto" type="button">Copiar link desta peça</button>
@@ -188,6 +190,7 @@
 <script src="script.js"></script>
 <script src="produtos.js"></script>
 <script src="favoritos.js"></script>
+<script src="loja.js"></script>
 <script src="contexto.js" defer></script>
 <script src="metricas.js" defer></script>
 <script src="convite.js" defer></script>
@@ -216,6 +219,31 @@
   // dizer que a peça não existe.
   let LISTA = (typeof PRODUTOS !== "undefined" && Array.isArray(PRODUTOS)) ? PRODUTOS.slice() : [];
   let CATS  = (typeof CATEGORIAS !== "undefined" && Array.isArray(CATEGORIAS)) ? CATEGORIAS.slice() : [];
+
+  // Peça à venda: preço, cor, quantidade e personalização. Só monta com os dados
+  // vivos do servidor, porque a lista do repositório não tem preço.
+  let CONFIG = null, montada = null;
+  function montarCompra(it){
+    const p = LISTA.find(x=>x.i === it.id), f = $("#comprar");
+    const vende = Loja.aberta(CONFIG) && Loja.aVenda(p);
+    f.hidden = !vende; $("#pPrazo").hidden = vende;
+    $("#btnZap").className = "btn btn-lg " + (vende ? "btn-ghost" : "btn-primary");
+    if(!vende || montada === it.id) return;
+    montada = it.id;
+    const cores = Loja.cores(p), prazo = CONFIG.loja.prazo;
+    f.innerHTML = '<p class="lj-valor">'+Loja.moeda(p.pr)+'</p>'+
+      '<label>Cor<select name="cor">'+cores.map(c=>'<option value="'+Loja.esc(c)+'">'+Loja.esc(Loja.nomeCor(c))+'</option>').join("")+'</select></label>'+
+      '<label>Quantidade<input name="qtd" type="number" min="1" max="50" value="1" required></label>'+
+      '<label>Personalização (opcional)<input name="obs" maxlength="200" placeholder="Nome, data ou inicial"></label>'+
+      (prazo ? '<p class="pd-mini">Produção: '+Loja.esc(prazo)+', mais o transporte.</p>' : '')+
+      '<button class="btn btn-primary btn-lg">Colocar no carrinho</button><p class="lj-erro" role="alert"></p>';
+    f.onsubmit = e=>{
+      e.preventDefault();
+      const d = new FormData(f);
+      const falha = Loja.adicionar(p.i, d.get("qtd"), d.get("cor"), d.get("obs").trim().replace(/\s+/g, " "));
+      if(falha) f.querySelector(".lj-erro").textContent = falha; else location.href = "/loja.html#carrinho";
+    };
+  }
 
   function monta(p){
     const nome = (p.n && p.n.trim()) ? p.n.trim() : "Peça sob encomenda";
@@ -335,6 +363,7 @@
 
     montarEstrelas(it);
     montarCompartilhar(it);
+    montarCompra(it);
 
     // parecidas
     const irmas = LISTA.filter(p=>!p.o).map(monta).filter(x=>x.cat===it.cat && x.id!==it.id).slice(0,4);
@@ -487,6 +516,7 @@
       const d = await r.json();
       if(!d || !Array.isArray(d.produtos) || !d.produtos.length) return false;
       LISTA = d.produtos;
+      CONFIG = d.config || null;
       if(Array.isArray(d.categorias) && d.categorias.length) CATS = d.categorias;
       return true;
     }catch(e){ return false; }
